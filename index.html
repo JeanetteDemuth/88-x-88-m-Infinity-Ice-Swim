@@ -92,8 +92,20 @@
 #publicSwimNow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
 .public-swim-lane{border:1px solid #52718d;border-radius:12px;padding:10px;overflow-wrap:anywhere}
 .public-swim-lane strong,.public-swim-lane small{display:block;margin-bottom:4px}
-.public-swim-row{display:grid;grid-template-columns:4.7em minmax(0,1fr);gap:10px;padding:10px 0;border-bottom:1px solid #52718d}
-.public-swim-row strong,.public-swim-row small{display:block}
+/* Shared time boundaries make overlapping starts line up across both lanes. */
+.public-plan-head,.public-plan-grid,.public-plan-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:8px}
+.public-plan-head{margin:10px 0 6px}
+.public-plan-head strong{display:block;text-align:center;padding:8px 4px;border-radius:8px;background:#b9e2f9;color:#102942;font-size:14px}
+.public-plan-grid{grid-auto-rows:minmax(5px,auto);row-gap:5px;align-items:stretch}
+.public-plan-columns{align-items:start}
+.public-plan-column{display:grid;gap:5px;min-width:0}
+.public-plan-card{min-width:0;padding:9px 8px;border:1px solid #52718d;border-radius:9px;background:#193850;overflow-wrap:anywhere;line-height:1.28}
+.public-plan-card.lane-2{background:#142f48;border-color:#7599b5}
+.public-plan-card strong,.public-plan-card small{display:block}
+.public-plan-time{color:#c3e5f8;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums;margin-bottom:5px}
+.public-plan-name{font-size:15px;margin-bottom:3px}
+.public-plan-card small{font-size:12px}
+@media(max-width:360px){#svoemmeplan{padding:10px 9px}.public-plan-card{padding:7px 5px}.public-plan-name{font-size:14px}.public-plan-time{font-size:12px}.public-plan-head,.public-plan-grid,.public-plan-columns{column-gap:5px}}
 #publicPlanControls{border:1px solid #52718d;border-radius:10px;padding:12px;margin:10px 0 16px}
 #publicPlanControls button{margin:8px 0}
 #publicPlanAdminStatus,#publicSwimUpdated{color:#c3d9eb;font-size:13px}
@@ -1404,10 +1416,42 @@ $('participantLogoutConfirm').onclick=async()=>{
 let publicPlanData=null,publicPlanLoading=false,publicPlanChanging=false,publicPlanKey='',publicPlanDeepLinkOpened=false;
 function publicPlanTime(t){return t&&Number.isFinite(Date.parse(t))?swTime(Date.parse(t)):'–';}
 function publicPlanSort(a,b){return (Date.parse(a.start_at)||0)-(Date.parse(b.start_at)||0)||a.lane-b.lane;}
-function publicPlanRow(parent,r,done=false){
- const row=swText('div',null,parent,'public-swim-row'),left=swText('div',null,row),right=swText('div',null,row);
- swText('strong',publicPlanTime(r.start_at),left);swText('small','– '+publicPlanTime(r.end_at),left);
- swText('strong',r.name,right);swText('small','Række '+r.lane+' · '+r.laps+' '+(r.laps===1?'tur':'ture')+(done?' · gennemført':''),right);
+function publicPlanCard(parent,r){
+ const card=swText('div',null,parent,'public-plan-card lane-'+r.lane);
+ swText('div',publicPlanTime(r.start_at)+'–'+publicPlanTime(r.end_at),card,'public-plan-time');
+ swText('strong',r.name,card,'public-plan-name');
+ swText('small',r.laps+' '+(r.laps===1?'tur':'ture'),card);
+ return card;
+}
+function publicPlanTimeline(parent,rows){
+ if(!rows.length)return;
+ const head=swText('div',null,parent,'public-plan-head');
+ for(const lane of [1,2])swText('strong','Række '+lane,head);
+ const ordered=rows.slice().sort(publicPlanSort);
+ const entries=ordered.map(r=>({r,start:Date.parse(r.start_at),end:Date.parse(r.end_at)}));
+ let valid=entries.every(x=>[1,2].includes(x.r.lane)&&Number.isFinite(x.start)&&Number.isFinite(x.end)&&x.end>x.start);
+ for(const lane of [1,2]){
+  const list=entries.filter(x=>x.r.lane===lane);
+  if(list.some((x,i)=>i>0&&x.start<list[i-1].end))valid=false;
+ }
+ if(!valid){
+  // If historical times are missing or overlap within a lane, keep each swimmer
+  // visible in its own column rather than overlaying rows.
+  const columns=swText('div',null,parent,'public-plan-columns');
+  for(const lane of [1,2]){
+   const column=swText('div',null,columns,'public-plan-column');
+   for(const r of ordered.filter(x=>x.lane===lane))publicPlanCard(column,r);
+  }
+  return;
+ }
+ const times=[...new Set(entries.flatMap(x=>[x.start,x.end]))].sort((a,b)=>a-b);
+ const index=new Map(times.map((t,i)=>[t,i+1]));
+ const grid=swText('div',null,parent,'public-plan-grid');
+ for(const x of entries){
+  const card=publicPlanCard(grid,x.r);
+  card.style.gridColumn=String(x.r.lane);
+  card.style.gridRow=index.get(x.start)+' / '+index.get(x.end);
+ }
 }
 function renderPublicSwimPlan(data){
  const published=data?.published===true;
@@ -1431,10 +1475,10 @@ function renderPublicSwimPlan(data){
   }
   const plan=$('publicSwimUpcoming');plan.replaceChildren();swText('h3','Planlagte starter',plan);
   if(!upcoming.length)swText('p','Ingen kommende starter i planen.',plan);
-  for(const r of upcoming)publicPlanRow(plan,r);
+  publicPlanTimeline(plan,upcoming);
   const completed=rows.filter(r=>r.state==='done').sort(publicPlanSort),done=$('publicSwimDoneList');done.replaceChildren();
   $('publicSwimDone').hidden=!completed.length;$('publicSwimDoneTitle').textContent='Afsluttede starter ('+completed.length+')';
-  for(const r of completed)publicPlanRow(done,r,true);
+  publicPlanTimeline(done,completed);
  }
  $('publicSwimUpdated').textContent='Senest hentet kl. '+swTime(Date.now());
 }
