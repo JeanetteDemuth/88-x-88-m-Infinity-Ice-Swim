@@ -144,7 +144,7 @@
 <div id="listExportPreview"></div>
 <div class="exportActions"><button id="listSharePdf" type="button" disabled>Del PDF</button><button id="listDownloadPdf" type="button" disabled>Hent PDF</button><button id="listPrint" type="button" disabled>Udskriv</button><button id="listShareText" type="button" disabled>Del tekst</button><button id="listCopyText" type="button" disabled>Kopiér tekst</button></div>
 <small id="listExportStatus" role="status"></small><textarea id="listCopyFallback" readonly hidden aria-label="Tekst til manuel kopiering"></textarea>
-</dialog><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><style>body.bridge-mode main{display:none!important}#bridgePanel{max-width:680px;margin:12px auto;padding:16px}#bridgePanel .bridgeHeader{display:flex;align-items:center;justify-content:space-between;gap:8px}#bridgePanel .bridgeHeader h1{margin:0}#bridgePanel .bridgeGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#bridgePanel .sw-lane{margin:8px 0;padding:12px;min-width:0}#bridgePanel .sw-lane strong{display:block;margin:8px 0;overflow-wrap:anywhere}#bridgePanel button{margin:5px 0;min-height:44px;white-space:normal}#bridgePanel .sw-lane>button{width:100%}#bridgePanel .bridgeCount{gap:4px;margin:8px 0}#bridgePanel .bridgeCount input{min-width:0;max-width:65px;width:100%;padding:8px}#bridgePanel .bridgeCount button{padding:9px;min-width:36px}#bridgePanel .bridgeQueue{padding:0;border:0}#bridgePanel .bridgeQueue>summary{padding:10px 0}#bridgePanel .bridgeQueueColumn{align-self:start;margin:0}#bridgePanel .bridgeQueueColumn p{overflow-wrap:anywhere;border-top:1px solid #52718d;margin:0;padding:9px 0}#bridgePanel .bridgeQueueColumn p:last-child{padding-bottom:0}@media(max-width:450px){#bridgePanel{padding:10px}#bridgePanel .bridgeGrid{gap:7px}#bridgePanel .sw-lane{padding:8px}#bridgePanel .bridgeQueue{padding:0}#bridgePanel .bridgeGrid h2{font-size:1.15rem}#bridgePanel .bridgeCount{display:grid;grid-template-columns:28px minmax(0,1fr) 28px;gap:3px}#bridgePanel .bridgeCount input{min-width:0;width:100%;max-width:none;padding:4px}#bridgePanel .bridgeCount button{min-width:0;padding:4px}}@media(max-width:340px){#bridgePanel .bridgeGrid{grid-template-columns:1fr}}#bridgePanel #bridgeStatus{overflow-wrap:anywhere}</style><script>const $=id=>document.getElementById(id);
+</dialog><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><style>body.bridge-mode main{display:none!important}#bridgePanel{max-width:680px;margin:12px auto;padding:16px}#bridgePanel .bridgeHeader{display:flex;align-items:center;justify-content:space-between;gap:8px}#bridgePanel .bridgeHeader h1{margin:0}#bridgePanel .bridgeGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#bridgePanel .sw-lane{margin:8px 0;padding:12px;min-width:0}#bridgePanel .sw-lane strong{display:block;margin:8px 0;overflow-wrap:anywhere}#bridgePanel button{margin:5px 0;min-height:44px;white-space:normal}#bridgePanel .sw-lane>button{width:100%}#bridgePanel .bridgeCount{gap:4px;margin:8px 0}#bridgePanel .bridgeCount input{min-width:0;max-width:65px;width:100%;padding:8px}#bridgePanel .bridgeCount button{padding:9px;min-width:36px}#bridgePanel .bridgeQueue{padding:0;border:0}#bridgePanel .bridgeQueue>summary{padding:10px 0}#bridgePanel .bridgeQueueColumn{align-self:start;margin:0}#bridgePanel .bridgeQueueColumn p{overflow-wrap:anywhere;border-top:1px solid #52718d;margin:0;padding:9px 0}#bridgePanel .bridgeQueueColumn p:last-child{padding-bottom:0}#bridgePanel .bridgeQueueColumn p small{display:block;margin-top:3px;font-size:.8em}#bridgePanel .bridgeQueueColumn p.bridgeQueueDone{background:#173e35;color:#a8e8bf;border-left:3px solid #6bd19b;padding:9px 5px}#bridgePanel .bridgeQueueDone small{color:#a8e8bf;font-weight:650}#bridgePanel .bridgeQueueColumn p.bridgeQueueActive{background:#22455f;color:#c3e8fa;border-left:3px solid #9ed5ef;padding:9px 5px}#bridgePanel .bridgeQueueActive small{color:#c3e8fa;font-weight:650}#bridgePanel .bridgeQueueEnded small{color:#c4cbd2}@media(max-width:450px){#bridgePanel{padding:10px}#bridgePanel .bridgeGrid{gap:7px}#bridgePanel .sw-lane{padding:8px}#bridgePanel .bridgeQueue{padding:0}#bridgePanel .bridgeGrid h2{font-size:1.15rem}#bridgePanel .bridgeCount{display:grid;grid-template-columns:28px minmax(0,1fr) 28px;gap:3px}#bridgePanel .bridgeCount input{min-width:0;width:100%;max-width:none;padding:4px}#bridgePanel .bridgeCount button{min-width:0;padding:4px}}@media(max-width:340px){#bridgePanel .bridgeGrid{grid-template-columns:1fr}}#bridgePanel #bridgeStatus{overflow-wrap:anywhere}</style><script>const $=id=>document.getElementById(id);
 const EVENT_DB_URL='https://lfhjttrxfvetjweexejd.supabase.co';
 const EVENT_DB_KEY='sb_publishable_IACPlWlbTRoJLdYWRjM6lg_R-D-B616';
 const ADMIN_RETURN_URL='https://jeanettedemuth.github.io/88-x-88-m-Infinity-Ice-Swim/';
@@ -2060,14 +2060,22 @@ function renderBridge(data){
  const ready=slots.filter(s=>s.state==='done'&&s.practical_duty&&!s.practical_ready_at);
  if(ready.length){const b=swText('div',null,root,'sw-lane');swText('strong','Praktiske ansvarlige',b);
  for(const s of ready)swButton(s.name+' – klar igen',b,()=>{if(confirm('Er '+s.name+' klar til de praktiske opgaver igen?'))bridgeAction('ready',s)});}
- const queue=swText('details',null,root,'sw-lane bridgeQueue');queue.open=queueWasOpen;swText('summary','Se kommende ture',queue);
+ const queue=swText('details',null,root,'sw-lane bridgeQueue');queue.open=queueWasOpen;swText('summary','Se svømmeplanen',queue);
  const queueGrid=swText('div',null,queue,'bridgeGrid bridgeQueueGrid');
  for(const lane of [1,2]){
   const column=swText('div',null,queueGrid,'sw-lane bridgeQueueColumn');
   swText('strong','Række '+lane,column);
-  const upcoming=slots.filter(s=>s.lane===lane&&s.state==='planned');
-  for(const s of upcoming)swText('p',s.name+' · '+s.planned_laps+' ture',column);
-  if(!upcoming.length)swText('p','Ingen i kø',column);
+  const laneSlots=slots.filter(s=>s.lane===lane&&['planned','active','done'].includes(s.state));
+  for(const s of laneSlots){
+   const finished=s.state==='done',active=s.state==='active',actual=s.actual_laps??null;
+   const completed=finished&&actual!==null&&Number(actual)>0;
+   const count=finished&&actual!==null?actual:s.planned_laps;
+   const laps=count+' '+(Number(count)===1?'tur':'ture');
+   const label=finished?(actual===null?'Afsluttet – antal mangler':(completed?'✓ Afsluttet':'Afsluttet')+(Number(actual)!==Number(s.planned_laps)?' · planlagt '+s.planned_laps:'')):active?'I vandet':'';
+   const p=swText('p',s.name+' · '+(finished&&actual===null?'antal ikke registreret':laps),column,completed?'bridgeQueueDone':active?'bridgeQueueActive':finished?'bridgeQueueEnded':'');
+   if(label)swText('small',label,p);
+  }
+  if(!laneSlots.length)swText('p','Ingen ture',column);
  }
  const done=swText('details',null,root,'sw-lane');swText('summary','Afsluttede ture / ret optælling',done);
  for(const s of slots.filter(x=>x.state==='done').sort((a,b)=>Date.parse(b.finished_at)-Date.parse(a.finished_at))){
