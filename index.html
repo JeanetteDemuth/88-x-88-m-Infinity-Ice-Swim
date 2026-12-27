@@ -1924,7 +1924,8 @@ new MutationObserver(()=>{if($('adminPanel').hidden&&$('listExportDialog').open)
 // Separate anonymous authentication session. A one-use invitation ties the
 // session to a named operator; administrator permissions remain separate.
 const bridgeDb=supabase.createClient(EVENT_DB_URL,EVENT_DB_KEY,{auth:{storageKey:'infinity-bridge-session',detectSessionInUrl:false}});
-let bridgeActive=false,bridgeBusy=false,bridgeLoading=false,bridgeSignature='',bridgeDrafts=new Map();
+let bridgeActive=false,bridgeBusy=false,bridgeLoading=false,bridgeSignature='',bridgeDrafts=new Map(),bridgeAsAdmin=false;
+const bridgeClient=()=>bridgeAsAdmin?adb:bridgeDb;
 const bridgeMessage=t=>{$('bridgeStatus').textContent=t};
 function bridgeShow(active){
  bridgeActive=active;
@@ -1964,18 +1965,25 @@ $('bridgeCopy').onclick=async()=>{
  try{await navigator.clipboard.writeText($('bridgeInviteLink').value);$('bridgeOwnerStatus').textContent='Link kopieret – del det privat.'}
  catch{$('bridgeInviteLink').focus();$('bridgeInviteLink').select();}
 };
-$('bridgeEnter').onclick=()=>openBridge();
-$('bridgeReturn').onclick=()=>bridgeShow(false);
+$('bridgeEnter').onclick=()=>openBridge('',true);
+$('bridgeReturn').onclick=()=>{bridgeShow(false);bridgeAsAdmin=false;};
 $('bridgeClaim').onclick=()=>openBridge($('bridgeCode').value.trim());
 $('bridgeExit').onclick=async()=>{
- if(bridgeBusy)return;
+ if(bridgeBusy||bridgeLoading)return;
+ if(bridgeAsAdmin){bridgeShow(false);bridgeAsAdmin=false;return;}
  if(!confirm('Log ud af brostyringen? Du skal have et nyt link for at logge ind igen.'))return;
  await bridgeDb.auth.signOut({scope:'local'});bridgeActive=false;location.reload();
 };
-async function openBridge(code=''){
- if(bridgeBusy)return;bridgeBusy=true;
+async function openBridge(code='',asAdmin=false){
+ if(bridgeBusy||bridgeLoading)return;bridgeBusy=true;
+ bridgeAsAdmin=asAdmin;bridgeSignature='';bridgeDrafts.clear();
+ $('bridgeExit').textContent=asAdmin?'Tilbage til admin':'Log ud';
  bridgeShow(true);$('bridgeLoginBox').hidden=true;$('bridgeLanes').hidden=true;
  try{
+  if(bridgeAsAdmin){
+   if(!check(await adb.rpc('is_event_admin')))throw Error('Administratoradgang mangler.');
+   $('bridgeLanes').hidden=false;bridgeMessage('');
+  }else{
   let session=check(await bridgeDb.auth.getSession()).session;
   let valid=session&&check(await bridgeDb.rpc('is_event_bridge'));
   if(!valid&&code){
@@ -1988,7 +1996,8 @@ async function openBridge(code=''){
   }
   if(!valid){$('bridgeLoginBox').hidden=false;bridgeMessage('Indsæt dit private invitationslink eller din kode.');return;}
   $('bridgeCode').value='';$('bridgeLanes').hidden=false;bridgeMessage('');
- }catch(e){$('bridgeLoginBox').hidden=false;bridgeMessage('Kunne ikke åbne brostyring: '+e.message);}
+  }
+ }catch(e){$('bridgeLoginBox').hidden=bridgeAsAdmin;bridgeMessage('Kunne ikke åbne brostyring: '+e.message);}
  finally{bridgeBusy=false;}
  if(!$('bridgeLanes').hidden)await refreshBridge(true);
 }
@@ -2014,9 +2023,9 @@ async function bridgeAction(action,s,n){
  bridgeMessage('Gemmer…');
  try{
   const args={p_id:s.id,p_revision:s.revision};
-  if(action==='correct')check(await bridgeDb.rpc('event_bridge_correct',{...args,p_actual:n}));
-  else if(action==='ready')check(await bridgeDb.rpc('event_bridge_ready',args));
-  else check(await bridgeDb.rpc('event_swim_slot_action',{...args,p_action:action,...(action==='finish'?{p_actual:n}:{})}));
+  if(action==='correct')check(await bridgeClient().rpc('event_bridge_correct',{...args,p_actual:n}));
+  else if(action==='ready')check(await bridgeClient().rpc('event_bridge_ready',args));
+  else check(await bridgeClient().rpc('event_swim_slot_action',{...args,p_action:action,...(action==='finish'?{p_actual:n}:{})}));
   bridgeDrafts.delete(s.id+':'+s.revision);bridgeMessage('✓ Gemt');
  }catch(e){bridgeMessage('Ikke gemt: '+e.message);}
  finally{bridgeBusy=false;await refreshBridge(true)}
@@ -2066,8 +2075,8 @@ async function refreshBridge(force=false){
  if(!force&&$('bridgeLanes').contains(document.activeElement)&&document.activeElement?.matches('input'))return;
  bridgeLoading=true;
  try{
-  if(!check(await bridgeDb.rpc('is_event_bridge'))){$('bridgeLanes').hidden=true;$('bridgeLoginBox').hidden=false;bridgeMessage('Adgangen er udløbet eller fjernet. Kontakt arrangøren.');return;}
-  const data=check(await bridgeDb.rpc('event_bridge_plan')),sig=JSON.stringify(data);
+  if(!check(await bridgeClient().rpc(bridgeAsAdmin?'is_event_admin':'is_event_bridge'))){$('bridgeLanes').hidden=true;$('bridgeLoginBox').hidden=bridgeAsAdmin;bridgeMessage('Adgangen er udløbet eller fjernet. Kontakt arrangøren.');return;}
+  const data=check(await bridgeClient().rpc('event_bridge_plan')),sig=JSON.stringify(data);
   if(force||sig!==bridgeSignature){bridgeSignature=sig;renderBridge(data);}
  }catch(e){bridgeMessage('Kunne ikke hente opdatering: '+e.message);}
  finally{bridgeLoading=false;}
