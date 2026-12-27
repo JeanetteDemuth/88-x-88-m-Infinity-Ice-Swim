@@ -773,15 +773,14 @@ $('printSwimPlan').onclick=()=>{
  const w=window.open('','_blank');if(!w){swStatus('Tillad pop op-vindue for at udskrive.');return;}
  const d=w.document;d.title='Infinity Ice Swim – svømmeplan';d.body.style.fontFamily='system-ui,sans-serif';d.body.style.padding='18px';
  const add=(tag,t,parent=d.body)=>{const n=d.createElement(tag);n.textContent=t;parent.append(n);return n};
- add('h1','Infinity Ice Swim · Svømmeplan');add('p','28.12.2026 · Tiderne er vejledende. Sikkerhed før mål.');
+ add('h1','Infinity Ice Swim · Svømmeplan');add('p','28.12.2026 · Østre Søbad, Silkeborg');
  const times=swSchedule();
  for(const lane of [1,2]){
   add('h2','Svømmerække '+lane);
   const table=add('table','');table.style.width='100%';table.style.borderCollapse='collapse';
-  const head=add('tr','',table);for(const t of ['Tid','Navn','Ture','Sikkerhedsperson','Status']){const c=add('th',t,head);c.style.textAlign='left';c.style.padding='6px';}
-  for(const s of swimSlots.filter(x=>x.lane===lane)){const t=times.get(s.id),tr=add('tr','',table);for(const v of [t?swTime(t[0])+'–'+swTime(t[1]):s.started_at?swTime(Date.parse(s.started_at))+'–'+swTime(Date.parse(s.finished_at)):'',swimName(s.participant_id),String(s.state==='done'?s.actual_laps:s.planned_laps),(s.safety_person||'–')+(s.warmup_minutes?' / opvarmning '+s.warmup_minutes+' min.':''),s.state==='done'?'Afsluttet':s.state==='active'?'I vandet':swSlotPending(s)?'Foreløbig – afklares':'Planlagt']){const c=add('td',v,tr);c.style.borderBottom='1px solid #bbb';c.style.padding='6px';}}
+  const head=add('tr','',table);for(const t of ['Tid','Navn','Ture']){const c=add('th',t,head);c.style.textAlign='left';c.style.padding='6px';}
+  for(const s of swimSlots.filter(x=>x.lane===lane&&['planned','active','done'].includes(x.state))){const t=times.get(s.id)||[Date.parse(s.started_at),Date.parse(s.finished_at)],time=ms=>Number.isFinite(ms)?swTime(ms):'–',tr=add('tr','',table);for(const v of [time(t[0])+'–'+time(t[1]),swimName(s.participant_id),String(s.state==='done'?s.actual_laps:s.planned_laps)]){const c=add('td',v,tr);c.style.borderBottom='1px solid #bbb';c.style.padding='6px';}}
  }
- add('h2','Deltagernes ønsker');for(const p of swimPeople)add('p',p.name+' · '+p.planned_laps+' ture · '+swPreference(p)+(wishSafetyLabel(p)?' · '+wishSafetyLabel(p):''));
  w.print();
 };
 
@@ -1428,13 +1427,12 @@ async function exportBuild(mode){
  }else if(mode==='swim'){
   const [slots,people,settingsNow]=await Promise.all([
    adb.from('event_swim_slots').select('*').order('sort_order'),
-   adb.from('participants').select('id,name,planned_laps,swim_distribution,swim_entries,swim_safety_person'),
+   adb.from('participants').select('id,name'),
    adb.from('event_settings').select('live_active').eq('id',1).single()
   ]).then(a=>a.map(check));
   const names=new Map(people.map(p=>[p.id,p.name]));
   const now=Date.now(),base=Date.parse('2026-12-28T10:08:00+01:00');
   const time=t=>Number.isFinite(t)?swTime(t):'–';
-  add('Tiderne er vejledende. Sikkerhed før mål.');
   if(!slots.length)add('Ingen starter fordelt endnu.');
   for(const lane of [1,2]){
    add('Svømmerække '+lane,true);
@@ -1445,13 +1443,9 @@ async function exportBuild(mode){
    for(const s of list.filter(s=>s.state==='planned')){if(s.not_before)cursor=Math.max(cursor,Date.parse(s.not_before)||cursor);const end=cursor+s.planned_laps*s.seconds_per_lap*1000;times.set(s.id,[cursor,end]);cursor=end;}
    for(const s of list.filter(s=>['planned','active','done'].includes(s.state))){
     const t=times.get(s.id)||[Date.parse(s.started_at),Date.parse(s.finished_at)],n=s.state==='done'?s.actual_laps:s.planned_laps;
-    add(time(t[0])+'–'+time(t[1])+' · '+(names.get(s.participant_id)||'Deltager')+' · '+n+' ture · '+fmt(n*88)+' m · '+(s.state==='done'?'Afsluttet':s.state==='active'?'I vandet':swSlotPending(s)?'Foreløbig – afklares':'Planlagt'));
-    const safety=s.safety_person?'Sikkerhedsperson: '+s.safety_person: s.planned_laps*88>500?'Sikkerhedsperson: mangler at blive registreret':'';
-    if(safety||s.warmup_minutes)add([safety,s.warmup_minutes?'Opvarmning: '+s.warmup_minutes+' min.':''].filter(Boolean).join(' · '));
+    add(time(t[0])+'–'+time(t[1])+' · '+(names.get(s.participant_id)||'Deltager')+' · '+n+(Number(n)===1?' tur':' ture'));
    }
   }
-  add('Deltagernes ønsker',true);
-  for(const p of people.sort((a,b)=>a.name.localeCompare(b.name,'da')))add(p.name+' · '+p.planned_laps+' ture · '+swPreference(p)+(p.swim_safety_person?' · Sikkerhedsperson: '+p.swim_safety_person:''));
  }else if(mode==='practical'){
   if(!planLoaded)throw Error('Hent den fælles praktiske plan først.');
   const groups=selectedPlan();
